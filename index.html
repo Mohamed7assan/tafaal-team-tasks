@@ -3245,7 +3245,7 @@ async function uploadBook(file){
     book = ins.data;
     const files = Object.keys(z.files).filter(n => /^(pages|audio)\/.+/.test(n) && !z.files[n].dir); let n = 0;
     for (let i = 0; i < data.pages.length; i += 50) {
-      const {error} = await sb.from('book_pages').insert(data.pages.slice(i, i + 50).map(p => ({book_id: book.id, seq: p.seq, part: p.part, lesson: p.lesson, page: p.page, picture: p.picture ? `${book.id}/pages/${p.picture}` : null, live: p.items, draft: p.items})));
+      const {error} = await sb.from('book_pages').insert(data.pages.slice(i, i + 50).map(p => ({book_id: book.id, seq: p.seq, part: p.part, lesson: p.lesson, page: p.page, picture: p.picture ? `${book.id}/pages/${p.picture}` : null, live: p.items, draft: p.items, state: p.state || 'todo', note: p.note || null})));
       if (error) throw error;
     }
     for (const f of files) {
@@ -3363,7 +3363,7 @@ function drawSide(){
   const p = onePage(), el = $('#boSide'); if (!el || !p) return;
   const er = boxErrors(p), asks = boxAsks(p), adm = isAdmin();
   el.innerHTML = `<div class="vhead" style="margin-bottom:8px"><h2 style="margin:0">Page ${esc(p.page)}</h2><span class="badge ${PG[p.state][1]}">${PG[p.state][0]}</span></div>
-    ${p.note && p.state === 'back' ? `<div class="note ret" style="margin:0 0 10px"><b>Look again:</b> ${esc(p.note)}</div>` : ''}
+    ${p.note && p.state === 'back' ? `<div class="note ret" style="margin:0 0 10px;white-space:pre-line"><b>Look again:</b> ${esc(p.note)}</div>` : ''}
     ${er.length ? er.map(e => `<button class="boerr" data-i="${esc(e[0])}">${esc(e[1])}</button>`).join('') : '<div class="bogood">All the rules pass</div>'}
     ${asks.length ? `<p class="hint" style="margin:10px 0 4px">Waiting for an admin. The book still has the old one.</p>${asks.map((a, n) => `<div class="boask"><span class="badge ${a.kind === 'Delete' ? 's-ret' : 's-new'}">${a.kind}</span><span dir="auto">${esc(a.name)}</span>${adm ? '' : `<button class="btn ghost sm" data-back="${n}">Take back</button>`}</div>`).join('')}` : ''}
     <div class="actions">${adm ? `${asks.length ? '<button class="btn sm" id="boOk">Open Approvals</button>' : ''}${p.state === 'back' ? '' : '<button class="btn ghost sm" id="boAgain">↩ Send back</button>'}` : `<button class="btn ok" id="boDone" ${er.length || p.state === 'done' ? 'disabled' : ''}>✓ Page checked</button>`}<button class="btn ghost sm" id="boUndo" ${bv.undo[p.id]?.length ? '' : 'disabled'}>Undo</button></div>
