@@ -477,23 +477,44 @@
     dlg.showModal();
   }
 
-  /* ---------- Multi-Format Bulk Import (XLSX, CSV, TSV, JSON — Arabic & English headers) ---------- */
+  /* ---------- Multi-Format Universal Bulk Import (XLSX, CSV, TSV, JSON — Linkia English + Arabic) ---------- */
   const COL_MAP = {
-    'name': 'name', 'الاسم': 'name', 'اسم المكان': 'name', 'الجهة': 'name', 'اسم المدرسة': 'name', 'اسم السنتر': 'name',
-    'kind': 'kind', 'type': 'kind', 'النوع': 'kind',
-    'area': 'area', 'المنطقة': 'area', 'الحي': 'area',
-    'address': 'address', 'العنوان': 'address',
+    'name': 'name', 'full name': 'name', 'full_name': 'name', 'contact name': 'name', 'contact': 'name', 'lead name': 'name',
+    'الاسم': 'name', 'اسم المكان': 'name', 'الجهة': 'name', 'اسم المدرسة': 'name', 'اسم السنتر': 'name', 'اسم العميل': 'name',
+    'kind': 'kind', 'type': 'kind', 'entity type': 'kind', 'lead type': 'kind', 'النوع': 'kind',
+    'stage': 'stage', 'pipeline stage': 'stage', 'status': 'stage', 'stage name': 'stage', 'المرحلة': 'stage',
+    'stage_key': 'stage_key', 'stage key': 'stage_key', 'internal key': 'stage_key',
+    'area': 'area', 'city': 'area', 'region': 'area', 'district': 'area', 'location': 'area', 'المنطقة': 'area', 'الحي': 'area',
+    'address': 'address', 'street': 'address', 'العنوان': 'address',
     'lat': 'lat', 'latitude': 'lat', 'خط العرض': 'lat',
     'lng': 'lng', 'lon': 'lng', 'longitude': 'lng', 'خط الطول': 'lng',
-    'phone': 'phone', 'الهاتف': 'phone', 'التليفون': 'phone', 'موبايل': 'phone', 'رقم': 'phone',
+    'phone': 'phone', 'phone number': 'phone', 'mobile': 'phone', 'tel': 'phone', 'الهاتف': 'phone', 'التليفون': 'phone', 'موبايل': 'phone', 'رقم': 'phone',
+    'whatsapp': 'whatsapp', 'واتساب': 'whatsapp',
+    'email': 'email', 'e-mail': 'email', 'الايميل': 'email',
+    'source': 'source', 'first source': 'source', 'lead source': 'source', 'المصدر': 'source',
+    'channel': 'channel', 'القناة': 'channel',
+    'campaign': 'campaign', 'ad': 'campaign', 'الحملة': 'campaign',
+    'tags': 'tags', 'tag': 'tags', 'labels': 'tags', 'الوسوم': 'tags',
+    'notes': 'notes', 'note': 'notes', 'summary': 'notes', 'ملاحظات': 'notes',
+    'opted_out': 'opted_out', 'opted out': 'opted_out', 'unsubscribed': 'opted_out', 'انسحاب': 'opted_out',
+    'expected_students': 'expected_students', 'students': 'expected_students', 'students count': 'expected_students', 'عدد الطلاب': 'expected_students',
+    'id': 'external_id', 'contact id': 'external_id', 'conversation id': 'external_id', 'external_id': 'external_id', 'lead id': 'external_id',
   };
 
   function normRow(raw) {
     const out = {};
+    const extra = {};
     for (const [k, v] of Object.entries(raw || {})) {
-      const key = COL_MAP[String(k).trim().toLowerCase()] || String(k).trim().toLowerCase();
-      if (out[key] == null || out[key] === '') out[key] = String(v ?? '').trim();
+      const cleanK = String(k).trim().toLowerCase();
+      const mapped = COL_MAP[cleanK];
+      const val = String(v ?? '').trim();
+      if (mapped) {
+        if (out[mapped] == null || out[mapped] === '') out[mapped] = val;
+      } else if (val !== '') {
+        extra[k] = val;
+      }
     }
+    if (Object.keys(extra).length) out.extra = extra;
     return out;
   }
 
@@ -626,11 +647,11 @@
     dlg.querySelector('#biText').oninput = e => showPreview(parseAnyText(e.target.value));
     dlg.querySelectorAll('[data-x]').forEach(b => b.onclick = closeDlg);
     dlg.querySelector('#biRun').onclick = async () => {
-      const { data, error } = await sb.rpc('sales_bulk_import_orgs', {
+      const { data, error } = await sb.rpc('sales_bulk_import_crm', {
         p: { source_name: srcName, rows: parsedRows, is_demo: dlg.querySelector('#biDemo').checked },
       });
       if (error) return notify(error.message, true);
-      notify(`✓ تمت إضافة ${data.added} مكان (مكرر: ${data.duplicates} · ناقص موقع: ${data.missing_geo})`);
+      notify(`✓ تمت إضافة ${data.added} سجل (مكرر: ${data.duplicates} · ناقص موقع: ${data.missing_geo})`);
       closeDlg(); rerender();
     };
     dlg.showModal();
