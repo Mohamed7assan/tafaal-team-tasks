@@ -353,20 +353,23 @@
     dlg.innerHTML = `
       <div class="sd-head"><h3>🎙️ تسجيل زيارة: ${esc(stop.org_name)}</h3><button class="sd-x" data-x>×</button></div>
       <div class="sd-body">
-        <label>النتيجة</label>
-        <select id="slOut">
-          <option value="visited">تمت الزيارة بنجاح</option>
-          <option value="agreed_time">اتفقنا على موعد</option>
-          <option value="closed_entry">مغلق / تعذّر الدخول</option>
-        </select>
-        <label>Voice Note (اختياري — يتسجل صوت + تفريغ تلقائي)</label>
+        <p style="font-size:13px;color:var(--muted);margin-top:0">سجّل Voice Note باللي حصل (مين قابلت، إيه الاعتراض، والخطوة الجاية) والنظام هيفرّغه ويطلّع كل البيانات أوتوماتيك.</p>
         <div id="slVoice"></div>
-        <label>ملخص نصي (اختياري لو سجلت Voice Note)</label>
-        <textarea id="slSum" rows="2"></textarea>
-        <div class="sd-grid">
-          <div><label>الاعتراض</label><input id="slObj"></div>
-          <div><label>الوعد / الخطوة الجاية</label><input id="slProm"></div>
-        </div>
+        <details style="margin-top:12px">
+          <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--muted)">تعديل أو كتابة يدوية (اختياري)</summary>
+          <label>النتيجة</label>
+          <select id="slOut">
+            <option value="visited">تمت الزيارة بنجاح</option>
+            <option value="agreed_time">اتفقنا على موعد</option>
+            <option value="closed_entry">مغلق / تعذّر الدخول</option>
+          </select>
+          <label>ملخص نصي (اختياري)</label>
+          <textarea id="slSum" rows="2"></textarea>
+          <div class="sd-grid">
+            <div><label>الاعتراض (اختياري)</label><input id="slObj"></div>
+            <div><label>الوعد / الخطوة الجاية (اختياري)</label><input id="slProm"></div>
+          </div>
+        </details>
         <div class="sd-foot">
           <button class="btn ghost" data-x>إلغاء</button>
           <button class="btn ok" id="slSave">حفظ الزيارة</button>

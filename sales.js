@@ -713,41 +713,44 @@
     const clientId = crypto.randomUUID();
     const isMeet = item.kind === 'meeting';
     dlg.innerHTML = `
-      <div class="sd-head"><h3>${esc(t('log_result'))}: ${esc(item.client_name || '')}</h3><button class="sd-x" data-x>×</button></div>
+      <div class="sd-head"><h3>🎙️ ${esc(t('log_result'))}: ${esc(item.client_name || '')}</h3><button class="sd-x" data-x>×</button></div>
       <div class="sd-body">
-        <label>${esc(t('outcome'))}</label>
-        <select id="rOut">
-          ${Object.entries(OUTCOMES).map(([k, v]) => `<option value="${k}">${esc(v[S.lang] || v.ar)}</option>`).join('')}
-        </select>
-        <label>Voice Note (اختياري — صوت + تفريغ تلقائي)</label>
+        <p style="font-size:13px;color:var(--muted);margin-top:0">سجّل Voice Note باللي حصل — النظام هيفرّغه ويستخرج الملخص والاعتراض والوعد والخطوة الجاية أوتوماتيك.</p>
         <div id="rVoice"></div>
-        <label>${esc(t('summary'))}</label>
-        <textarea id="rSum" rows="2"></textarea>
-        <div class="sd-grid">
-          <div><label>${esc(t('promised'))}</label><input id="rProm"></div>
-          <div><label>${esc(t('objection'))}</label><input id="rObj"></div>
-        </div>
-        <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
-        <label>${esc(t('next_step_title'))}</label>
-        <div class="sd-grid">
-          <div><input id="rNextTitle" placeholder="مثلاً: متابعة يوم الخميس"></div>
-          <div>
-            <select id="rNextKind">
-              <option value="call">${esc(t('calls_stat'))}</option>
-              <option value="meeting">${esc(t('meetings_stat'))}</option>
-              <option value="visit">${esc(t('visits_stat'))}</option>
-              <option value="followup">متابعة</option>
-            </select>
+        <details style="margin-top:12px">
+          <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--muted)">كتابة أو تعديل يدوي (اختياري)</summary>
+          <label>${esc(t('outcome'))}</label>
+          <select id="rOut">
+            ${Object.entries(OUTCOMES).map(([k, v]) => `<option value="${k}">${esc(v[S.lang] || v.ar)}</option>`).join('')}
+          </select>
+          <label>${esc(t('summary'))}</label>
+          <textarea id="rSum" rows="2"></textarea>
+          <div class="sd-grid">
+            <div><label>${esc(t('promised'))}</label><input id="rProm"></div>
+            <div><label>${esc(t('objection'))}</label><input id="rObj"></div>
           </div>
-          <div><input type="datetime-local" id="rNextAt"></div>
-          <div>
-            <select id="rNextExec">
-              ${(S.profiles || []).filter(p => p.active).map(p => `<option value="${p.id}" ${(item.owner_id || S.me.id) === p.id ? 'selected' : ''}>${esc(p.full_name || p.email)}</option>`).join('')}
-            </select>
+          <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+          <label>${esc(t('next_step_title'))}</label>
+          <div class="sd-grid">
+            <div><input id="rNextTitle" placeholder="مثلاً: متابعة يوم الخميس"></div>
+            <div>
+              <select id="rNextKind">
+                <option value="call">${esc(t('calls_stat'))}</option>
+                <option value="meeting">${esc(t('meetings_stat'))}</option>
+                <option value="visit">${esc(t('visits_stat'))}</option>
+                <option value="followup">متابعة</option>
+              </select>
+            </div>
+            <div><input type="datetime-local" id="rNextAt"></div>
+            <div>
+              <select id="rNextExec">
+                ${(S.profiles || []).filter(p => p.active).map(p => `<option value="${p.id}" ${(item.owner_id || S.me.id) === p.id ? 'selected' : ''}>${esc(p.full_name || p.email)}</option>`).join('')}
+              </select>
+            </div>
           </div>
-        </div>
-        <label>${esc(t('close_reason'))}</label>
-        <input id="rClose" placeholder="${isMeet ? 'أو سبب إنهاء الاجتماع دون متابعة' : 'سبب إغلاق المتابعة'}">
+          <label>${esc(t('close_reason'))}</label>
+          <input id="rClose" placeholder="${isMeet ? 'أو سبب إنهاء الاجتماع دون متابعة' : 'سبب إغلاق المتابعة'}">
+        </details>
         <div class="sd-foot">
           <button class="btn ghost" data-x>${esc(t('cancel'))}</button>
           <button class="btn ok" id="rSave">${esc(t('save'))}</button>
@@ -757,14 +760,18 @@
     const rVoice = window.SalesField?.createVoiceRecorder(dlg.querySelector('#rVoice'));
     dlg.querySelectorAll('[data-x]').forEach(b => b.onclick = closeDlg);
     dlg.querySelector('#rSave').onclick = async () => {
+      const vBlob = rVoice?.getBlob?.();
       const nextTitle = dlg.querySelector('#rNextTitle').value.trim();
-      const closeReason = dlg.querySelector('#rClose').value.trim();
+      let closeReason = dlg.querySelector('#rClose').value.trim();
+      if (!nextTitle && !closeReason && vBlob) {
+        closeReason = 'تم التسجيل الصوتي — جاري استخراج الخطوة التالية تلقائيًا';
+      }
       if (!nextTitle && !closeReason) return notify(t('err_next'), true);
       const nextAt = dlg.querySelector('#rNextAt').value;
       const payload = {
         client_id: clientId,
         outcome: dlg.querySelector('#rOut').value,
-        summary: dlg.querySelector('#rSum').value.trim(),
+        summary: dlg.querySelector('#rSum').value.trim() || (vBlob ? 'تسجيل صوتي' : ''),
         promised: dlg.querySelector('#rProm').value.trim(),
         objection: dlg.querySelector('#rObj').value.trim(),
         close_reason: closeReason || null,
@@ -777,7 +784,6 @@
       };
       const { data: resData, error } = await S.sb.rpc('sales_log_result', { p_task: item.task_id, p: payload });
       if (error) return notify(friendlyErr(error), true);
-      const vBlob = rVoice?.getBlob?.();
       if (vBlob && item.opp_id) {
         await window.SalesField?.uploadVoiceAndTranscribe(S.sb, item.opp_id, resData?.activity_id, vBlob, rVoice.getMime()).catch(() => {});
       }
