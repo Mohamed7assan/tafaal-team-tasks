@@ -9,6 +9,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!-- SALES -->
+<link rel="stylesheet" href="sales.css">
+<script src="sales.js"></script>
+<script src="sales-field.js"></script>
 <style>
 :root{
   --bg:#f5f6fa; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e4e7ef;
@@ -363,6 +367,7 @@ code{font-size:12px;background:var(--bg);border-radius:5px;padding:1px 5px}
       <button data-view="dash" id="navDash" hidden>Dashboard</button>
       <button data-view="ok" id="navOk" hidden>Approvals</button>
       <button data-view="tasks" class="on">Tasks</button>
+      <button data-view="sales" id="navSales" hidden>المبيعات</button><!-- SALES -->
       <button data-view="book" id="navBook" hidden>Activities</button>
       <button data-view="bank" id="navBank" hidden>Questions</button>
       <button data-view="videos" id="navVideos" hidden>Videos</button>
@@ -429,6 +434,7 @@ code{font-size:12px;background:var(--bg);border-radius:5px;padding:1px 5px}
     <div id="view-bank" hidden></div>
     <div id="view-book" hidden></div>
 
+    <div id="view-sales" hidden></div><!-- SALES -->
     <div id="view-team" hidden>
       <form class="panel-card" id="addUserForm">
         <h2>Add a team member</h2>
@@ -546,7 +552,7 @@ $('#loginForm').onsubmit = async e => {
 $('#logoutBtn').onclick = async () => {
   await reportOffline(); clearInterval(presTick); clearInterval(vProgTimer);
   if (channel) sb.removeChannel(channel);
-  await stopPush(); await sb.auth.signOut(); me = null; showLogin();
+  await stopPush(); await sb.auth.signOut(); window.Sales?.reset(); /* SALES */ me = null; showLogin();
 };
 
 async function enter(user){
@@ -565,6 +571,7 @@ async function enter(user){
   accessToken = session?.access_token || null;
   updateNav();
   await Promise.all([loadProfiles(), loadTasks(), loadNotifs(), isAdmin() ? loadPresence() : null]);
+  await window.Sales?.init({sb, me, profiles, isAdmin}); updateNav(); /* SALES */
   curBank = curBook = null; await loadLessons(); await Promise.all([loadBanks(), loadBooks()]);
   if (isAdmin()) switchView('dash');
   subscribe(); startPush();
@@ -623,6 +630,9 @@ function subscribe(){
     .on('postgres_changes', {event:'INSERT', schema:'public', table:'task_comments'}, p => {
       if ($('#taskDlg').open && p.new.task_id === currentTaskId) loadComments(currentTaskId);
     })
+    /* SALES */
+    .on('postgres_changes', {event:'*', schema:'public', table:'sales_task_links'}, () => window.Sales?.refresh())
+    .on('postgres_changes', {event:'*', schema:'public', table:'sales_opportunities'}, () => window.Sales?.refresh())
     .subscribe();
 }
 
@@ -726,6 +736,7 @@ function switchView(v){
   $('#view-ok').hidden = v !== 'ok';
   $('#view-bank').hidden = v !== 'bank';
   $('#view-book').hidden = v !== 'book';
+  $('#view-sales').hidden = v !== 'sales'; if (v === 'sales') window.Sales?.open(); /* SALES */
   if (v === 'videos' && !curLesson) renderLessonList();
   if (v === 'hours') renderHours();
   if (v === 'dash') renderDash();
@@ -850,7 +861,11 @@ async function openTask(id){
       <textarea id="reviewNote" placeholder="Note to the employee (required when returning for changes)"></textarea>
       <div class="actions"><button class="btn ok" id="approveBtn">✓ Approve</button><button class="btn warn" id="returnBtn">↩ Return for changes</button></div></div>`;
   }
-  if (mine && ['new','returned','in_progress'].includes(t.status)) {
+  const isSales = !!window.Sales?.isSalesTask?.(t.id); /* SALES */
+  if (isSales) {
+    actions += `<div class="sec"><button class="btn" id="openSalesBtn">فتح في المبيعات</button></div>`;
+  }
+  if (!isSales && mine && ['new','returned','in_progress'].includes(t.status)) {
     actions += `<div class="sec"><h4>Submit</h4>
       <textarea id="submitNote" placeholder="Note for the admin (optional) — add your file or link under Attachments before submitting"></textarea>
       <div class="actions">
@@ -907,6 +922,7 @@ async function openTask(id){
 function bindTaskActions(t){
   const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
   on('#startBtn', () => rpc('start_task', {p_task: t.id}, 'Task is now in progress'));
+  on('#openSalesBtn', () => { $('#taskDlg').close(); window.Sales?.openTask(t.id); }); /* SALES */
   on('#submitBtn', e => {
     // two-step confirm built into the page
     if (e.currentTarget.dataset.armed !== '1') {
@@ -1753,7 +1769,9 @@ function updateNav(){
   $('#navTeam').hidden = !isAdmin();
   $('#navDash').hidden = !isAdmin();
   $('#navHours').hidden = !isAdmin();
-  $('#nav').hidden = !(showVideos || isAdmin());
+  const showSales = !!window.Sales?.visible; /* SALES */
+  $('#navSales').hidden = !showSales;
+  $('#nav').hidden = !(showVideos || isAdmin() || showSales);
 }
 const folderById = id => folders.find(f => f.id === id);
 function folderPath(id){ const out = []; let f = folderById(id), n = 0; while (f && n++ < 50) { out.unshift(f); f = folderById(f.parent_id); } return out; }
